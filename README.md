@@ -40,7 +40,7 @@ Sound Note gets this information from a local service built into SteelSeries GG,
 **Tip:** Windows hides new tray icons in the **^** overflow area. To keep Sound Note visible, drag its blue speaker icon onto the taskbar. You can also turn it on under *Settings → Personalization → Taskbar → Other system tray icons*.
 
 ### Updating
-Run the newer `SoundNote-Setup-x.y.z.exe`. It closes the running app and replaces it, and your settings are kept.
+Click the tray icon and choose **Check for updates…**, or download the newer `SoundNote-Setup-x.y.z.exe` from the Releases page and run it. The installer closes the running app and replaces it, and your settings are kept.
 
 ### Uninstalling
 Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The uninstaller closes the app, removes the autostart entry, and asks whether to delete your settings too.
@@ -56,6 +56,7 @@ Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The u
 | Switch to the next output device | Press **Ctrl + Shift + Alt + S**. Each press moves to the next device, in alphabetical order, and the card shows the new one. |
 | Switch the speaker or microphone | Click the tray icon, open **Sound output** or **Microphone**, and pick a device. |
 | Open Windows sound settings | Click the tray icon and choose **Windows sound settings**. |
+| Check for updates | Click the tray icon and choose **Check for updates…**. If there's a newer version, Sound Note can download the installer to your Downloads folder. It checks the installer's signature, then lets you install it now or later. |
 | Change settings | Click the tray icon and choose **Settings…**. Starting Sound Note again from the Start menu also opens them. |
 | Quit | Click the tray icon and choose **Exit**. |
 
@@ -78,7 +79,7 @@ Clicking the tray icon never shows the on-screen card. The card only appears whe
 Settings are saved in `%APPDATA%\SoundNote\settings.json`.
 
 ### Privacy
-Sound Note doesn't collect, log or send any data. Its only network connection is to SteelSeries GG on your own computer, and only when GG is installed. It doesn't accept connections from other computers. The hotkey feature only checks its own key combination; it doesn't record typing.
+Sound Note doesn't collect, log or send any data. It never checks for updates on its own. Only when you click **Check for updates…** does it contact GitHub to look up the latest release, and it downloads only if you agree. Its only other network connection is to SteelSeries GG on your own computer, and only when GG is installed. It doesn't accept connections from other computers. The hotkey feature only checks its own key combination; it doesn't record typing.
 
 ---
 

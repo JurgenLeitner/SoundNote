@@ -315,6 +315,8 @@ internal sealed class TrayApp : ApplicationContext
         _menu.Items.Add(DeviceMenu("Microphone", EDataFlow.Capture, _audio.CurrentInput));
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
+        _menu.Items.Add(_checkingUpdates ? "Checking for updates…" : "Check for updates…", null, async (_, _) => await CheckForUpdates())
+            .Enabled = !_checkingUpdates;
         _menu.Items.Add("Windows sound settings", null, (_, _) => OpenUri("ms-settings:sound"));
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Exit", null, (_, _) => ExitThread());
@@ -363,6 +365,80 @@ internal sealed class TrayApp : ApplicationContext
             _settingsForm = null;
             ApplyHotkey(showError: true);
         }
+    }
+
+    // ---- Manual update check (only when the user clicks it) -----------------------------
+    private bool _checkingUpdates;
+
+    private async Task CheckForUpdates()
+    {
+        if (_checkingUpdates) return;
+        _checkingUpdates = true;
+        const string title = "Sound Note updates";
+        try
+        {
+            Updater.ReleaseInfo latest;
+            try { latest = await Updater.GetLatestAsync(); }
+            catch (Exception ex)
+            {
+                if (Ask($"Couldn't check for updates.\n\n{ex.Message}\n\nOpen the releases page in your browser instead?",
+                        title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    Updater.OpenUrl(Updater.ReleasesPage);
+                return;
+            }
+
+            var current = Updater.CurrentVersion;
+            if (latest.Version <= current)
+            {
+                Ask($"You have the latest version ({current}).", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (Ask($"Version {latest.Version} is available (you have {current}).\n\nDownload the installer ({latest.AssetName}) to your Downloads folder?",
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                return;
+
+            _tray.ShowBalloonTip(3000, "Sound Note", $"Downloading version {latest.Version}…", ToolTipIcon.Info);
+            string file;
+            try { file = await Updater.DownloadAsync(latest); }
+            catch (Exception ex)
+            {
+                if (Ask($"The download failed.\n\n{ex.Message}\n\nOpen the release page to download it in your browser?",
+                        title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    Updater.OpenUrl(latest.PageUrl);
+                return;
+            }
+
+            var (ok, reason) = Updater.VerifySignature(file);
+            if (!ok)
+            {
+                try { File.Delete(file); } catch { }
+                Ask($"The downloaded file was deleted because its signature check failed.\n\n{reason}",
+                    title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            var answer = Ask($"Version {latest.Version} is downloaded and verified.\n{reason}\n\nSaved to:\n{file}\n\n" +
+                             "Install it now? Sound Note will close during the update and your settings are kept.\n" +
+                             "Choose No to install it later yourself.",
+                             title, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer == DialogResult.Yes) Updater.RunInstaller(file);
+            else Updater.ShowInFolder(file);
+        }
+        catch (Exception ex)
+        {
+            Ask($"Something went wrong: {ex.Message}", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally { _checkingUpdates = false; }
+    }
+
+    private static DialogResult Ask(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+    {
+        // A hidden top-most owner keeps the dialog in front, since a tray app has no window of its own.
+        using var owner = new Form { TopMost = true, ShowInTaskbar = false, Opacity = 0, StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1) };
+        owner.Show();
+        owner.Activate();
+        return MessageBox.Show(owner, text, caption, buttons, icon);
     }
 
     private static void OpenUri(string uri)
