@@ -5,7 +5,8 @@ namespace SoundNote;
 /// </summary>
 internal sealed class HoldHotkey : NativeWindow, IDisposable
 {
-    private const int Id = 0x5D01;
+    private static int _nextId = 0x5D01;
+    private readonly int Id = _nextId++;
     private readonly System.Windows.Forms.Timer _poll = new() { Interval = 25 };
     private Keys _keys;
     private bool _registered;

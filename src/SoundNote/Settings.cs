@@ -18,6 +18,9 @@ internal sealed class AppSettings
     /// <summary>Hotkey as Keys flags (key code + Control/Shift/Alt). Default Ctrl+Shift+Alt+D.</summary>
     public Keys Hotkey { get; set; } = Keys.Control | Keys.Shift | Keys.Alt | Keys.D;
     public bool HotkeyEnabled { get; set; } = true;
+    /// <summary>Hotkey that switches to the next sound output device. Default Ctrl+Shift+Alt+S.</summary>
+    public Keys SwitchHotkey { get; set; } = Keys.Control | Keys.Shift | Keys.Alt | Keys.S;
+    public bool SwitchHotkeyEnabled { get; set; } = true;
 
     private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SoundNote");
     private static string FilePath => Path.Combine(Dir, "settings.json");

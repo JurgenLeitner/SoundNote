@@ -59,6 +59,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly AudioMonitor _audio;
     private readonly Overlay _overlay;
     private readonly HoldHotkey _hotkey = new();
+    private readonly HoldHotkey _switchHotkey = new();
+    private DateTime _switchRequestedAt = DateTime.MinValue;
     private AppSettings _settings;
     private SettingsForm? _settingsForm;
     private readonly Icon _trayIcon;
@@ -76,7 +78,9 @@ internal sealed class TrayApp : ApplicationContext
         {
             UpdateTooltip();
             await RefreshSonar(announce: false); // so the popup includes the Sonar routing for the new device
-            if (_settings.ShowOnOutputChange) ShowChange(OutputRows());
+            // A switch made with Sound Note's own hotkey always shows the result.
+            bool fromHotkey = (DateTime.UtcNow - _switchRequestedAt).TotalSeconds < 3;
+            if (_settings.ShowOnOutputChange || fromHotkey) ShowChange(OutputRows());
         };
         _audio.InputChanged += async d =>
         {
@@ -96,6 +100,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _hotkey.Pressed += () => _overlay.ShowHeld(BothRows());
         _hotkey.Released += () => _overlay.Release();
+        _switchHotkey.Pressed += SwitchToNextOutput;
 
         int traySize = SystemInformation.SmallIconSize.Width;
         _trayIcon = TrayIcons.Draw(Math.Max(16, traySize));
@@ -225,13 +230,59 @@ internal sealed class TrayApp : ApplicationContext
     private void ApplyHotkey(bool showError)
     {
         _hotkey.Unregister();
-        if (!_settings.HotkeyEnabled) return;
-        if (!_hotkey.Register(_settings.Hotkey) && showError)
+        _switchHotkey.Unregister();
+        var failed = new List<string>();
+        if (_settings.HotkeyEnabled && !_hotkey.Register(_settings.Hotkey))
+            failed.Add(AppSettings.HotkeyText(_settings.Hotkey));
+        if (_settings.SwitchHotkeyEnabled && _settings.SwitchHotkey != _settings.Hotkey
+            && !_switchHotkey.Register(_settings.SwitchHotkey))
+            failed.Add(AppSettings.HotkeyText(_settings.SwitchHotkey));
+        if (failed.Count > 0 && showError)
         {
             _tray.ShowBalloonTip(6000, "Hotkey unavailable",
-                $"{AppSettings.HotkeyText(_settings.Hotkey)} is already used by another app. Pick a different one in Sound Note settings.",
+                $"{string.Join(" and ", failed)} {(failed.Count > 1 ? "are" : "is")} already used by another app. Pick a different one in Sound Note settings.",
                 ToolTipIcon.Warning);
         }
+    }
+
+    /// <summary>
+    /// Switches to the next sound output (alphabetical, wrapping around).
+    /// When Windows is using a SteelSeries Sonar device and Sonar is running, the Sonar channel is
+    /// moved to the next physical device instead, so audio keeps going through Sonar.
+    /// </summary>
+    private async void SwitchToNextOutput()
+    {
+        _switchRequestedAt = DateTime.UtcNow;
+        var current = _audio.CurrentOutput;
+
+        if (SonarClient.IsSonarDevice(current))
+        {
+            var state = await _sonar.GetStateAsync();
+            if (state?.Route(current!, isInput: false) is { } route)
+            {
+                var physical = _audio.ListActive(EDataFlow.Render).Where(d => !SonarClient.IsSonarDevice(d)).ToList();
+                if (physical.Count > 0)
+                {
+                    int idx = physical.FindIndex(d => d.Id == route.deviceId);
+                    var target = physical[(idx + 1) % physical.Count];
+                    if (await _sonar.SetRouteAsync(state, route.key, target.Id))
+                    {
+                        await RefreshSonar(announce: false);
+                        _overlay.ShowTimed(OutputRows());
+                    }
+                    return;
+                }
+            }
+        }
+
+        // Sonar's "Microphone" playback device only exists to feed the Sonar mic: never switch to it.
+        var devices = _audio.ListActive(EDataFlow.Render)
+            .Where(d => !(SonarClient.IsSonarDevice(d) && d.Name.Contains("Microphone", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (devices.Count < 2) { _overlay.ShowTimed(OutputRows()); return; }
+        int i = devices.FindIndex(d => d.Id == current?.Id);
+        var next = devices[(i + 1) % devices.Count];
+        _audio.SetDefault(next.Id); // the change event then shows the popup
     }
 
     private void UpdateTooltip()
@@ -288,7 +339,8 @@ internal sealed class TrayApp : ApplicationContext
     public void OpenSettings()
     {
         if (_settingsForm != null) { _settingsForm.Activate(); return; }
-        _hotkey.Unregister(); // so the combination can be typed into the settings window
+        _hotkey.Unregister(); // so the combinations can be typed into the settings window
+        _switchHotkey.Unregister();
         using var form = _settingsForm = new SettingsForm(_settings, preview =>
         {
             // Show with the unsaved values (duration and opacity are read at display time).
@@ -324,6 +376,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.Visible = false;
         _tray.Dispose();
         _hotkey.Dispose();
+        _switchHotkey.Dispose();
         _overlay.Dispose();
         _sonarPoll.Dispose();
         _sonar.Dispose();

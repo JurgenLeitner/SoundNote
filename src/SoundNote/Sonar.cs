@@ -88,6 +88,19 @@ internal sealed class SonarClient : IDisposable
         catch { return null; }
     }
 
+    /// <summary>Routes a Sonar channel (e.g. "game", or "monitoring" in streamer mode) to a physical device.</summary>
+    public async Task<bool> SetRouteAsync(SonarState state, string key, string deviceId)
+    {
+        if (_sonarUrl == null) return false;
+        var path = state.IsStreamMode ? "streamRedirections" : "classicRedirections";
+        try
+        {
+            using var resp = await _http.PutAsync($"{_sonarUrl}/{path}/{key}/deviceId/{Uri.EscapeDataString(deviceId)}", null);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
     public void Dispose() => _http.Dispose();
 }
 
@@ -111,7 +124,7 @@ internal sealed record SonarState(string Mode, IReadOnlyDictionary<string, strin
     /// The physical device ID that a Sonar virtual device routes to, plus a short label.
     /// Classic mode routes each channel separately; streamer mode sends everything you hear to "monitoring".
     /// </summary>
-    public (string deviceId, string label)? Route(AudioDevice sonarDevice, bool isInput)
+    public (string deviceId, string label, string key)? Route(AudioDevice sonarDevice, bool isInput)
     {
         var ch = Channel(sonarDevice.Name);
         string key;
@@ -120,6 +133,6 @@ internal sealed record SonarState(string Mode, IReadOnlyDictionary<string, strin
         else if (IsStreamMode) { key = "monitoring"; label = ch?.label ?? "Monitor"; }
         else if (ch is { } c && c.key != "mic") { key = c.key; label = c.label; }
         else return null;
-        return Routes.TryGetValue(key, out var id) && !string.IsNullOrEmpty(id) ? (id, label) : null;
+        return Routes.TryGetValue(key, out var id) && !string.IsNullOrEmpty(id) ? (id, label, key) : null;
     }
 }

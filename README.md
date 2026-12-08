@@ -5,6 +5,7 @@ A small Windows tray app that shows which sound device you're using.
 - When the **sound output device** changes, a semi-transparent card appears in a corner of the screen for a moment, showing the new device.
 - When the **microphone** changes, the same card shows the new microphone.
 - Hold **Ctrl + Shift + Alt + D** to show both the speaker and the microphone. The card stays on screen while you hold the keys.
+- Press **Ctrl + Shift + Alt + S** to switch to the next sound output device. The card shows which one you switched to.
 - Hover over the **tray icon** to see your current speaker and microphone. Click it (left or right) to open the menu, where you can switch devices or open the settings.
 
 You can change the duration, opacity, corner and hotkey in the settings.
@@ -15,7 +16,11 @@ If you use SteelSeries Sonar, Windows only sees Sonar's virtual devices (for exa
 - **Sonar … plays on:** the physical output the Sonar channel is routed to. In Streamer mode this is the Monitoring device.
 - **Sonar mic uses:** the physical microphone Sonar is using.
 
-Changing a device inside the SteelSeries GG / Sonar app also shows the popup, usually within a second. The Sonar rows only appear while Sonar is running and Windows is using a Sonar device.
+Changing a device inside the SteelSeries GG / Sonar app also shows the popup, usually within a second.
+
+While Windows is using a Sonar device, the **switch hotkey (Ctrl + Shift + Alt + S)** changes the real device the Sonar channel plays on, so your sound keeps going through Sonar. Sonar's virtual devices are skipped.
+
+The Sonar rows only appear while Sonar is running and Windows is using a Sonar device.
 
 Sound Note gets this information from a local service built into SteelSeries GG, on your own computer. SteelSeries doesn't officially document that service, so a future GG update could break the Sonar rows. The rest of the app keeps working either way.
 
@@ -48,6 +53,7 @@ Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The u
 |---|---|
 | See the current devices | Hover over the tray icon. |
 | Show the devices on screen | Hold **Ctrl + Shift + Alt + D**. The card stays until you let go. |
+| Switch to the next output device | Press **Ctrl + Shift + Alt + S**. Each press moves to the next device, in alphabetical order, and the card shows the new one. |
 | Switch the speaker or microphone | Click the tray icon, open **Sound output** or **Microphone**, and pick a device. |
 | Open Windows sound settings | Click the tray icon and choose **Windows sound settings**. |
 | Change settings | Click the tray icon and choose **Settings…**. Starting Sound Note again from the Start menu also opens them. |
@@ -62,7 +68,10 @@ Clicking the tray icon never shows the on-screen card. The card only appears whe
 - **Background opacity:** how see-through the card is, from 20 to 100 %. The default is 80 %.
 - **Position:** which corner of the main monitor the card appears in. The default is top right.
 - **Show popup when the sound output device / microphone changes:** turn either one on or off.
-- **Hotkey:** click the box and press a new combination. It needs Ctrl and/or Alt plus a key; Shift is optional. **Default** puts back Ctrl + Shift + Alt + D. If another app already uses the combination you pick, Sound Note warns you.
+- **Show devices hotkey:** click the box and press a new combination. It needs Ctrl and/or Alt plus a key; Shift is optional. **Default** puts back Ctrl + Shift + Alt + D.
+- **Switch device hotkey:** set the same way. **Default** puts back Ctrl + Shift + Alt + S. Either hotkey can be turned off.
+
+  The two hotkeys must be different. If another app already uses a combination you pick, Sound Note warns you.
 - **Start Sound Note with Windows:** on by default.
 - **Preview:** shows the card with your unsaved settings.
 

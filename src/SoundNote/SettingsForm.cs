@@ -10,6 +10,8 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _onInput = new() { Text = "Show popup when the microphone changes", AutoSize = true };
     private readonly CheckBox _hotkeyOn = new() { Text = "Enable hotkey (popup stays while the keys are held)", AutoSize = true };
     private readonly HotkeyBox _hotkey = new() { Width = 220 };
+    private readonly CheckBox _switchOn = new() { Text = "Enable switch hotkey (moves to the next sound output device)", AutoSize = true };
+    private readonly HotkeyBox _switchKey = new() { Width = 220 };
     private readonly CheckBox _autostart = new() { Text = "Start Sound Note with Windows", AutoSize = true };
 
     private readonly Action<AppSettings> _preview;
@@ -68,7 +70,7 @@ internal sealed class SettingsForm : Form
         Full(_onOutput, 8);
         Full(_onInput);
 
-        Full(Header("Hotkey"), 14);
+        Full(Header("Show devices hotkey"), 14);
         Full(_hotkeyOn);
         var hkPanel = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         hkPanel.Controls.Add(_hotkey);
@@ -76,7 +78,15 @@ internal sealed class SettingsForm : Form
         reset.Click += (_, _) => _hotkey.Value = new AppSettings().Hotkey;
         hkPanel.Controls.Add(reset);
         Row("Key combination", hkPanel);
-        Full(new Label { Text = "Click the box and press the new combination (Ctrl, Shift and/or Alt + a key).", AutoSize = true, ForeColor = SystemColors.GrayText });
+        Full(Header("Switch device hotkey"), 14);
+        Full(_switchOn);
+        var swPanel = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        swPanel.Controls.Add(_switchKey);
+        var resetSw = new Button { Text = "Default", AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
+        resetSw.Click += (_, _) => _switchKey.Value = new AppSettings().SwitchHotkey;
+        swPanel.Controls.Add(resetSw);
+        Row("Key combination", swPanel);
+        Full(new Label { Text = "Click a box and press the new combination (Ctrl, Shift and/or Alt + a key).", AutoSize = true, ForeColor = SystemColors.GrayText });
 
         Full(Header("General"), 14);
         Full(_autostart);
@@ -85,7 +95,16 @@ internal sealed class SettingsForm : Form
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
         var save = new Button { Text = "Save", AutoSize = true };
         var previewBtn = new Button { Text = "Preview", AutoSize = true };
-        save.Click += (_, _) => { Result = Collect(); DialogResult = DialogResult.OK; Close(); };
+        save.Click += (_, _) =>
+        {
+            var r = Collect();
+            if (r.HotkeyEnabled && r.SwitchHotkeyEnabled && r.Hotkey == r.SwitchHotkey)
+            {
+                MessageBox.Show(this, "The two hotkeys must be different.", "Sound Note", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Result = r; DialogResult = DialogResult.OK; Close();
+        };
         previewBtn.Click += (_, _) => _preview(Collect());
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(save);
@@ -104,12 +123,16 @@ internal sealed class SettingsForm : Form
         _onInput.Checked = current.ShowOnInputChange;
         _hotkeyOn.Checked = current.HotkeyEnabled;
         _hotkey.Value = current.Hotkey;
+        _switchOn.Checked = current.SwitchHotkeyEnabled;
+        _switchKey.Value = current.SwitchHotkey;
         _autostart.Checked = current.StartWithWindows;
 
         _opacity.ValueChanged += (_, _) => _opacityLabel.Text = $"{_opacity.Value} %";
         _opacityLabel.Text = $"{_opacity.Value} %";
         _hotkeyOn.CheckedChanged += (_, _) => _hotkey.Enabled = _hotkeyOn.Checked;
         _hotkey.Enabled = _hotkeyOn.Checked;
+        _switchOn.CheckedChanged += (_, _) => _switchKey.Enabled = _switchOn.Checked;
+        _switchKey.Enabled = _switchOn.Checked;
     }
 
     private AppSettings Collect()
@@ -122,6 +145,8 @@ internal sealed class SettingsForm : Form
         s.ShowOnInputChange = _onInput.Checked;
         s.HotkeyEnabled = _hotkeyOn.Checked;
         s.Hotkey = _hotkey.Value;
+        s.SwitchHotkeyEnabled = _switchOn.Checked;
+        s.SwitchHotkey = _switchKey.Value;
         s.StartWithWindows = _autostart.Checked;
         return s;
     }
