@@ -55,6 +55,8 @@ Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The u
 
 Clicking the tray icon never shows the on-screen card. The card only appears when a device changes, or while you hold the hotkey.
 
+**Windows' own shortcut still works.** Sound Note doesn't replace or block Windows' built-in device switcher. On Windows 11, press **Win + Ctrl + V** to open the quick sound output picker and switch devices as usual. Sound Note then shows the change.
+
 ### Settings
 - **Show for:** how long the change popup stays on screen, from 0.2 to 30 seconds. The default is 1 second.
 - **Background opacity:** how see-through the card is, from 20 to 100 %. The default is 80 %.
