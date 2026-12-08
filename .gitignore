@@ -1,0 +1,27 @@
+# Build output (contains local machine paths, never commit)
+bin/
+obj/
+publish/
+dist/
+
+# IDE / OS clutter
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.pdb
+Thumbs.db
+Desktop.ini
+
+# Claude Code local settings
+.claude/
+
+# Signing keys (never commit)
+*.pfx
+*.p12
+*.key
+*.snk
+
+# Owner's private guide
+INSTALLATION_GUIDE.md

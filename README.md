@@ -1,2 +1,116 @@
-# SoundNote
-A small Windows tray app that shows which sound device you're using
+# Sound Note
+
+A small Windows tray app that shows which sound device you're using.
+
+- When the **sound output device** changes, a semi-transparent card appears in a corner of the screen for a moment, showing the new device.
+- When the **microphone** changes, the same card shows the new microphone.
+- Hold **Ctrl + Shift + Alt + D** to show both the speaker and the microphone. The card stays on screen while you hold the keys.
+- Hover over the **tray icon** to see your current speaker and microphone. Click it (left or right) to open the menu, where you can switch devices or open the settings.
+
+You can change the duration, opacity, corner and hotkey in the settings.
+
+### SteelSeries Sonar
+If you use SteelSeries Sonar, Windows only sees Sonar's virtual devices (for example "SteelSeries Sonar - Gaming"). Sound Note also shows **which real device Sonar is using**, in orange rows:
+
+- **Sonar … plays on:** the physical output the Sonar channel is routed to. In Streamer mode this is the Monitoring device.
+- **Sonar mic uses:** the physical microphone Sonar is using.
+
+Changing a device inside the SteelSeries GG / Sonar app also shows the popup, usually within a second. The Sonar rows only appear while Sonar is running and Windows is using a Sonar device.
+
+Sound Note gets this information from a local service built into SteelSeries GG, on your own computer. SteelSeries doesn't officially document that service, so a future GG update could break the Sonar rows. The rest of the app keeps working either way.
+
+---
+
+## Requirements
+- Windows 10 or 11, 64-bit.
+- Nothing else. The installer includes everything Sound Note needs.
+
+## Installation
+
+1. Download the latest **`SoundNote-Setup-x.y.z.exe`** from the **Releases** page.
+2. Run it. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**. Windows shows this for apps from small independent publishers.
+3. Click through the wizard. You don't need administrator rights. Sound Note installs for your Windows account only, in `%LOCALAPPDATA%\Programs\Sound Note`, and adds a Start menu shortcut. A desktop shortcut is optional.
+4. Leave **"Start Sound Note now"** ticked and click **Finish**.
+
+**Tip:** Windows hides new tray icons in the **^** overflow area. To keep Sound Note visible, drag its blue speaker icon onto the taskbar. You can also turn it on under *Settings → Personalization → Taskbar → Other system tray icons*.
+
+### Updating
+Run the newer `SoundNote-Setup-x.y.z.exe`. It closes the running app and replaces it, and your settings are kept.
+
+### Uninstalling
+Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The uninstaller closes the app, removes the autostart entry, and asks whether to delete your settings too.
+
+---
+
+## Usage
+
+| What | How |
+|---|---|
+| See the current devices | Hover over the tray icon. |
+| Show the devices on screen | Hold **Ctrl + Shift + Alt + D**. The card stays until you let go. |
+| Switch the speaker or microphone | Click the tray icon, open **Sound output** or **Microphone**, and pick a device. |
+| Open Windows sound settings | Click the tray icon and choose **Windows sound settings**. |
+| Change settings | Click the tray icon and choose **Settings…**. Starting Sound Note again from the Start menu also opens them. |
+| Quit | Click the tray icon and choose **Exit**. |
+
+Clicking the tray icon never shows the on-screen card. The card only appears when a device changes, or while you hold the hotkey.
+
+### Settings
+- **Show for:** how long the change popup stays on screen, from 0.2 to 30 seconds. The default is 1 second.
+- **Background opacity:** how see-through the card is, from 20 to 100 %. The default is 80 %.
+- **Position:** which corner of the main monitor the card appears in. The default is top right.
+- **Show popup when the sound output device / microphone changes:** turn either one on or off.
+- **Hotkey:** click the box and press a new combination. It needs Ctrl and/or Alt plus a key; Shift is optional. **Default** puts back Ctrl + Shift + Alt + D. If another app already uses the combination you pick, Sound Note warns you.
+- **Start Sound Note with Windows:** on by default.
+- **Preview:** shows the card with your unsaved settings.
+
+Settings are saved in `%APPDATA%\SoundNote\settings.json`.
+
+### Privacy
+Sound Note doesn't collect, log or send any data. Its only network connection is to SteelSeries GG on your own computer, and only when GG is installed. It doesn't accept connections from other computers. The hotkey feature only checks its own key combination; it doesn't record typing.
+
+---
+
+## Building from source
+
+You need the **.NET 10 SDK** and **Inno Setup 6**:
+
+```powershell
+winget install Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
+```
+
+Then, in the project folder:
+
+```powershell
+.\build.ps1 -NoSign
+```
+
+This creates `publish\SoundNote.exe` (a portable app that runs without installing) and `dist\SoundNote-Setup-x.y.z.exe` (the installer). The version number is set in `installer\SoundNote.iss` and `src\SoundNote\SoundNote.csproj`.
+
+### Project layout
+```
+src/SoundNote/
+  AudioMonitor.cs   watches the default speaker and microphone (Windows Core Audio events) and switches devices
+  CoreAudio.cs      Windows audio COM interfaces
+  Sonar.cs          reads SteelSeries Sonar routing from GG's local service
+  Overlay.cs        the corner popup (timed and hold modes)
+  Card.cs           draws the rounded, semi-transparent card
+  Hotkey.cs         global hotkey with hold detection
+  SettingsForm.cs   settings window
+  Settings.cs       settings file and the Start with Windows entry
+  TrayApp.cs        tray icon, menu and wiring
+installer/SoundNote.iss   Inno Setup installer script
+tools/                    build helper scripts (icon generation, optional code signing)
+```
+
+Contributions and bug reports are welcome. Please open an issue or a pull request.
+
+---
+
+## License
+
+Copyright (C) 2026 Jurgen Leitner
+
+Sound Note is free software. You can redistribute it and/or modify it under the terms of the **GNU General Public License v3.0**, as published by the Free Software Foundation. If you distribute a modified version, you must also make its source code available under the same license.
+
+Sound Note is distributed **without any warranty**. See [LICENSE](LICENSE) for the full text.
