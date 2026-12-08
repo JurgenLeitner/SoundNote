@@ -146,28 +146,52 @@ internal sealed class AudioMonitor : IDisposable
         finally { if (obj != null) Marshal.ReleaseComObject(obj); }
     }
 
+    /// <summary>
+    /// Short hardware ID in the form SteelSeries Sonar uses for its excluded-device lists:
+    /// vendor ID in hex without leading zeros, then the 4-digit product ID (USB VID_03F0 PID_0491 = "3F00491").
+    /// Null for devices without one (virtual devices, for example).
+    /// </summary>
+    public string? GetHardwareId(string deviceId)
+    {
+        try
+        {
+            if (_enumerator.GetDevice(deviceId, out var dev) != 0 || dev == null) return null;
+            try
+            {
+                var path = ReadString(dev, CoreAudioNative.PKEY_Endpoint_InstancePath);
+                if (path == null) return null;
+                var m = System.Text.RegularExpressions.Regex.Match(path,
+                    @"(?:VID_|(?<![A-Z_])VEN_)([0-9A-F]{4})&(?:PID_|DEV_)([0-9A-F]{4})",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!m.Success) return null;
+                var vendor = m.Groups[1].Value.ToUpperInvariant().TrimStart('0');
+                return (vendor.Length == 0 ? "0" : vendor) + m.Groups[2].Value.ToUpperInvariant();
+            }
+            finally { Marshal.ReleaseComObject(dev); }
+        }
+        catch { return null; }
+    }
+
+    private static string? ReadString(IMMDevice dev, PropertyKey key)
+    {
+        if (dev.OpenPropertyStore(CoreAudioNative.STGM_READ, out var store) != 0 || store == null) return null;
+        try
+        {
+            if (store.GetValue(ref key, out var pv) != 0) return null;
+            try
+            {
+                const ushort VT_LPWSTR = 31;
+                return pv.vt == VT_LPWSTR && pv.p1 != IntPtr.Zero ? Marshal.PtrToStringUni(pv.p1) : null;
+            }
+            finally { CoreAudioNative.PropVariantClear(ref pv); }
+        }
+        finally { Marshal.ReleaseComObject(store); }
+    }
+
     private static AudioDevice? Describe(IMMDevice dev)
     {
         if (dev.GetId(out var id) != 0 || id == null) return null;
-        string name = "Unknown device";
-        if (dev.OpenPropertyStore(CoreAudioNative.STGM_READ, out var store) == 0 && store != null)
-        {
-            try
-            {
-                var key = CoreAudioNative.PKEY_Device_FriendlyName;
-                if (store.GetValue(ref key, out var pv) == 0)
-                {
-                    try
-                    {
-                        const ushort VT_LPWSTR = 31;
-                        if (pv.vt == VT_LPWSTR && pv.p1 != IntPtr.Zero)
-                            name = Marshal.PtrToStringUni(pv.p1) ?? name;
-                    }
-                    finally { CoreAudioNative.PropVariantClear(ref pv); }
-                }
-            }
-            finally { Marshal.ReleaseComObject(store); }
-        }
+        var name = ReadString(dev, CoreAudioNative.PKEY_Device_FriendlyName) ?? "Unknown device";
         return new AudioDevice(id, name);
     }
 

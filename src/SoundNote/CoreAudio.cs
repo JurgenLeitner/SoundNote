@@ -102,6 +102,10 @@ internal static class CoreAudioNative
     public static readonly PropertyKey PKEY_Device_FriendlyName =
         new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 14);
 
+    /// <summary>Endpoint's device instance path, e.g. "{1}.USB\VID_03F0&amp;PID_0491&amp;MI_00\...".</summary>
+    public static readonly PropertyKey PKEY_Endpoint_InstancePath =
+        new(new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), 2);
+
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PropVariant pvar);
 }

@@ -1,7 +1,7 @@
 ; Inno Setup script for Sound Note. Build with build.ps1 in the project root.
 
 #define AppName "Sound Note"
-#define AppVersion "1.4.0"
+#define AppVersion "1.5.0"
 #define AppExe "SoundNote.exe"
 
 [Setup]

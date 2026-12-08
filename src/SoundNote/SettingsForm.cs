@@ -12,6 +12,8 @@ internal sealed class SettingsForm : Form
     private readonly HotkeyBox _hotkey = new() { Width = 220 };
     private readonly CheckBox _switchOn = new() { Text = "Enable switch hotkey (moves to the next sound output device)", AutoSize = true };
     private readonly HotkeyBox _switchKey = new() { Width = 220 };
+    private readonly CheckBox _micOn = new() { Text = "Enable mic switch hotkey (moves to the next microphone)", AutoSize = true };
+    private readonly HotkeyBox _micKey = new() { Width = 220 };
     private readonly CheckBox _autostart = new() { Text = "Start Sound Note with Windows", AutoSize = true };
 
     private readonly Action<AppSettings> _preview;
@@ -78,7 +80,7 @@ internal sealed class SettingsForm : Form
         reset.Click += (_, _) => _hotkey.Value = new AppSettings().Hotkey;
         hkPanel.Controls.Add(reset);
         Row("Key combination", hkPanel);
-        Full(Header("Switch device hotkey"), 14);
+        Full(Header("Switch device hotkeys"), 14);
         Full(_switchOn);
         var swPanel = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         swPanel.Controls.Add(_switchKey);
@@ -86,6 +88,14 @@ internal sealed class SettingsForm : Form
         resetSw.Click += (_, _) => _switchKey.Value = new AppSettings().SwitchHotkey;
         swPanel.Controls.Add(resetSw);
         Row("Key combination", swPanel);
+        Full(_micOn, 8);
+        var micPanel = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        micPanel.Controls.Add(_micKey);
+        var resetMic = new Button { Text = "Default", AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
+        resetMic.Click += (_, _) => _micKey.Value = new AppSettings().MicSwitchHotkey;
+        micPanel.Controls.Add(resetMic);
+        Row("Key combination", micPanel);
+        Full(new Label { Text = "While SteelSeries Sonar runs, the switch hotkeys skip devices excluded in Sonar.", AutoSize = true, ForeColor = SystemColors.GrayText });
         Full(new Label { Text = "Click a box and press the new combination (Ctrl, Shift and/or Alt + a key).", AutoSize = true, ForeColor = SystemColors.GrayText });
 
         Full(Header("General"), 14);
@@ -98,9 +108,13 @@ internal sealed class SettingsForm : Form
         save.Click += (_, _) =>
         {
             var r = Collect();
-            if (r.HotkeyEnabled && r.SwitchHotkeyEnabled && r.Hotkey == r.SwitchHotkey)
+            var used = new List<Keys>();
+            if (r.HotkeyEnabled) used.Add(r.Hotkey);
+            if (r.SwitchHotkeyEnabled) used.Add(r.SwitchHotkey);
+            if (r.MicSwitchHotkeyEnabled) used.Add(r.MicSwitchHotkey);
+            if (used.Distinct().Count() != used.Count)
             {
-                MessageBox.Show(this, "The two hotkeys must be different.", "Sound Note", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Each hotkey must be different.", "Sound Note", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Result = r; DialogResult = DialogResult.OK; Close();
@@ -125,6 +139,8 @@ internal sealed class SettingsForm : Form
         _hotkey.Value = current.Hotkey;
         _switchOn.Checked = current.SwitchHotkeyEnabled;
         _switchKey.Value = current.SwitchHotkey;
+        _micOn.Checked = current.MicSwitchHotkeyEnabled;
+        _micKey.Value = current.MicSwitchHotkey;
         _autostart.Checked = current.StartWithWindows;
 
         _opacity.ValueChanged += (_, _) => _opacityLabel.Text = $"{_opacity.Value} %";
@@ -133,6 +149,8 @@ internal sealed class SettingsForm : Form
         _hotkey.Enabled = _hotkeyOn.Checked;
         _switchOn.CheckedChanged += (_, _) => _switchKey.Enabled = _switchOn.Checked;
         _switchKey.Enabled = _switchOn.Checked;
+        _micOn.CheckedChanged += (_, _) => _micKey.Enabled = _micOn.Checked;
+        _micKey.Enabled = _micOn.Checked;
     }
 
     private AppSettings Collect()
@@ -147,6 +165,8 @@ internal sealed class SettingsForm : Form
         s.Hotkey = _hotkey.Value;
         s.SwitchHotkeyEnabled = _switchOn.Checked;
         s.SwitchHotkey = _switchKey.Value;
+        s.MicSwitchHotkeyEnabled = _micOn.Checked;
+        s.MicSwitchHotkey = _micKey.Value;
         s.StartWithWindows = _autostart.Checked;
         return s;
     }

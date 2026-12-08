@@ -60,7 +60,9 @@ internal sealed class TrayApp : ApplicationContext
     private readonly Overlay _overlay;
     private readonly HoldHotkey _hotkey = new();
     private readonly HoldHotkey _switchHotkey = new();
+    private readonly HoldHotkey _micHotkey = new();
     private DateTime _switchRequestedAt = DateTime.MinValue;
+    private DateTime _micSwitchRequestedAt = DateTime.MinValue;
     private AppSettings _settings;
     private SettingsForm? _settingsForm;
     private readonly Icon _trayIcon;
@@ -86,7 +88,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             UpdateTooltip();
             await RefreshSonar(announce: false);
-            if (_settings.ShowOnInputChange) ShowChange(InputRows());
+            bool fromHotkey = (DateTime.UtcNow - _micSwitchRequestedAt).TotalSeconds < 3;
+            if (_settings.ShowOnInputChange || fromHotkey) ShowChange(InputRows());
         };
 
         _sonarPoll.Tick += async (_, _) => await RefreshSonar(announce: true);
@@ -101,6 +104,7 @@ internal sealed class TrayApp : ApplicationContext
         _hotkey.Pressed += () => _overlay.ShowHeld(BothRows());
         _hotkey.Released += () => _overlay.Release();
         _switchHotkey.Pressed += SwitchToNextOutput;
+        _micHotkey.Pressed += SwitchToNextMic;
 
         int traySize = SystemInformation.SmallIconSize.Width;
         _trayIcon = TrayIcons.Draw(Math.Max(16, traySize));
@@ -132,6 +136,7 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---- SteelSeries Sonar -------------------------------------------------------------
     private readonly SonarClient _sonar = new();
+    private readonly SonarExclusions _sonarExclusions = new();
     private readonly System.Windows.Forms.Timer _sonarPoll = new() { Interval = 1000 };
     private bool _sonarBusy;
     private SonarRoute? _sonarOut, _sonarIn;
@@ -231,12 +236,17 @@ internal sealed class TrayApp : ApplicationContext
     {
         _hotkey.Unregister();
         _switchHotkey.Unregister();
+        _micHotkey.Unregister();
         var failed = new List<string>();
         if (_settings.HotkeyEnabled && !_hotkey.Register(_settings.Hotkey))
             failed.Add(AppSettings.HotkeyText(_settings.Hotkey));
         if (_settings.SwitchHotkeyEnabled && _settings.SwitchHotkey != _settings.Hotkey
             && !_switchHotkey.Register(_settings.SwitchHotkey))
             failed.Add(AppSettings.HotkeyText(_settings.SwitchHotkey));
+        if (_settings.MicSwitchHotkeyEnabled && _settings.MicSwitchHotkey != _settings.Hotkey
+            && _settings.MicSwitchHotkey != _settings.SwitchHotkey
+            && !_micHotkey.Register(_settings.MicSwitchHotkey))
+            failed.Add(AppSettings.HotkeyText(_settings.MicSwitchHotkey));
         if (failed.Count > 0 && showError)
         {
             _tray.ShowBalloonTip(6000, "Hotkey unavailable",
@@ -245,43 +255,53 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    private async void SwitchToNextOutput() => await SwitchNext(isInput: false);
+    private async void SwitchToNextMic() => await SwitchNext(isInput: true);
+
     /// <summary>
-    /// Switches to the next sound output (alphabetical, wrapping around).
+    /// Switches to the next sound output or microphone (alphabetical, wrapping around).
     /// When Windows is using a SteelSeries Sonar device and Sonar is running, the Sonar channel is
     /// moved to the next physical device instead, so audio keeps going through Sonar.
+    /// While Sonar runs, devices excluded in Sonar's own device lists are skipped.
     /// </summary>
-    private async void SwitchToNextOutput()
+    private async Task SwitchNext(bool isInput)
     {
-        _switchRequestedAt = DateTime.UtcNow;
-        var current = _audio.CurrentOutput;
+        if (isInput) _micSwitchRequestedAt = DateTime.UtcNow; else _switchRequestedAt = DateTime.UtcNow;
+        var flow = isInput ? EDataFlow.Capture : EDataFlow.Render;
+        var current = isInput ? _audio.CurrentInput : _audio.CurrentOutput;
+        List<CardRow> Rows() => isInput ? InputRows() : OutputRows();
 
-        if (SonarClient.IsSonarDevice(current))
+        SonarState? state = null;
+        try { state = await _sonar.GetStateAsync(); } catch { }
+        bool Excluded(AudioDevice d, string[] lists) =>
+            state != null && _sonarExclusions.IsExcluded(d.Id, _audio.GetHardwareId(d.Id), lists);
+
+        if (state != null && SonarClient.IsSonarDevice(current) && state.Route(current!, isInput) is { } route)
         {
-            var state = await _sonar.GetStateAsync();
-            if (state?.Route(current!, isInput: false) is { } route)
+            var lists = SonarExclusions.ListsForRoute(route.key);
+            var physical = _audio.ListActive(flow)
+                .Where(d => !SonarClient.IsSonarDevice(d) && (d.Id == route.deviceId || !Excluded(d, lists)))
+                .ToList();
+            if (physical.Count > 0)
             {
-                var physical = _audio.ListActive(EDataFlow.Render).Where(d => !SonarClient.IsSonarDevice(d)).ToList();
-                if (physical.Count > 0)
-                {
-                    int idx = physical.FindIndex(d => d.Id == route.deviceId);
-                    var target = physical[(idx + 1) % physical.Count];
-                    if (await _sonar.SetRouteAsync(state, route.key, target.Id))
-                    {
-                        await RefreshSonar(announce: false);
-                        _overlay.ShowTimed(OutputRows());
-                    }
-                    return;
-                }
+                int idx = physical.FindIndex(d => d.Id == route.deviceId);
+                var target = physical[(idx + 1) % physical.Count];
+                if (target.Id != route.deviceId) await _sonar.SetRouteAsync(state, route.key, target.Id);
+                await RefreshSonar(announce: false);
+                ShowChange(Rows());
+                return;
             }
         }
 
-        // Sonar's "Microphone" playback device only exists to feed the Sonar mic: never switch to it.
-        var devices = _audio.ListActive(EDataFlow.Render)
-            .Where(d => !(SonarClient.IsSonarDevice(d) && d.Name.Contains("Microphone", StringComparison.OrdinalIgnoreCase)))
+        var exclusionLists = isInput ? new[] { SonarExclusions.Mic } : SonarExclusions.OutputLists;
+        var devices = _audio.ListActive(flow)
+            // Sonar's "Microphone" playback device only exists to feed the Sonar mic: never switch output to it.
+            .Where(d => isInput || !(SonarClient.IsSonarDevice(d) && d.Name.Contains("Microphone", StringComparison.OrdinalIgnoreCase)))
+            .Where(d => d.Id == current?.Id || SonarClient.IsSonarDevice(d) || !Excluded(d, exclusionLists))
             .ToList();
-        if (devices.Count < 2) { _overlay.ShowTimed(OutputRows()); return; }
         int i = devices.FindIndex(d => d.Id == current?.Id);
-        var next = devices[(i + 1) % devices.Count];
+        var next = devices.Count == 0 ? null : devices[(i + 1) % devices.Count];
+        if (next == null || next.Id == current?.Id) { ShowChange(Rows()); return; }
         _audio.SetDefault(next.Id); // the change event then shows the popup
     }
 
@@ -343,6 +363,7 @@ internal sealed class TrayApp : ApplicationContext
         if (_settingsForm != null) { _settingsForm.Activate(); return; }
         _hotkey.Unregister(); // so the combinations can be typed into the settings window
         _switchHotkey.Unregister();
+        _micHotkey.Unregister();
         using var form = _settingsForm = new SettingsForm(_settings, preview =>
         {
             // Show with the unsaved values (duration and opacity are read at display time).
@@ -453,6 +474,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.Dispose();
         _hotkey.Dispose();
         _switchHotkey.Dispose();
+        _micHotkey.Dispose();
         _overlay.Dispose();
         _sonarPoll.Dispose();
         _sonar.Dispose();

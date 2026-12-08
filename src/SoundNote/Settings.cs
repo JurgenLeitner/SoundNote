@@ -21,6 +21,9 @@ internal sealed class AppSettings
     /// <summary>Hotkey that switches to the next sound output device. Default Ctrl+Shift+Alt+S.</summary>
     public Keys SwitchHotkey { get; set; } = Keys.Control | Keys.Shift | Keys.Alt | Keys.S;
     public bool SwitchHotkeyEnabled { get; set; } = true;
+    /// <summary>Hotkey that switches to the next microphone. Default Ctrl+Shift+Alt+M.</summary>
+    public Keys MicSwitchHotkey { get; set; } = Keys.Control | Keys.Shift | Keys.Alt | Keys.M;
+    public bool MicSwitchHotkeyEnabled { get; set; } = true;
 
     private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SoundNote");
     private static string FilePath => Path.Combine(Dir, "settings.json");

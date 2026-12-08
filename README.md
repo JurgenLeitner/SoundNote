@@ -6,6 +6,7 @@ A small Windows tray app that shows which sound device you're using.
 - When the **microphone** changes, the same card shows the new microphone.
 - Hold **Ctrl + Shift + Alt + D** to show both the speaker and the microphone. The card stays on screen while you hold the keys.
 - Press **Ctrl + Shift + Alt + S** to switch to the next sound output device. The card shows which one you switched to.
+- Press **Ctrl + Shift + Alt + M** to switch to the next microphone, the same way.
 - Hover over the **tray icon** to see your current speaker and microphone. Click it (left or right) to open the menu, where you can switch devices or open the settings.
 
 You can change the duration, opacity, corner and hotkey in the settings.
@@ -18,7 +19,9 @@ If you use SteelSeries Sonar, Windows only sees Sonar's virtual devices (for exa
 
 Changing a device inside the SteelSeries GG / Sonar app also shows the popup, usually within a second.
 
-While Windows is using a Sonar device, the **switch hotkey (Ctrl + Shift + Alt + S)** changes the real device the Sonar channel plays on, so your sound keeps going through Sonar. Sonar's virtual devices are skipped.
+While Windows is using a Sonar device, the **switch hotkey (Ctrl + Shift + Alt + S)** changes the real device the Sonar channel plays on, so your sound keeps going through Sonar. Sonar's virtual devices are skipped. The same goes for the **mic switch hotkey (Ctrl + Shift + Alt + M)** while Windows is using the Sonar microphone: it changes the real microphone Sonar uses.
+
+While Sonar is running, both switch hotkeys also **skip the devices you excluded in Sonar's own device lists**, for the channel being switched (for example, a speaker excluded for the Game channel, or a microphone excluded for the Sonar mic). Sound Note reads those lists from a temporary copy of Sonar's settings file, which it deletes right away. It never changes Sonar's settings.
 
 The Sonar rows only appear while Sonar is running and Windows is using a Sonar device.
 
@@ -54,6 +57,7 @@ Go to *Settings → Apps → Installed apps → Sound Note → Uninstall*. The u
 | See the current devices | Hover over the tray icon. |
 | Show the devices on screen | Hold **Ctrl + Shift + Alt + D**. The card stays until you let go. |
 | Switch to the next output device | Press **Ctrl + Shift + Alt + S**. Each press moves to the next device, in alphabetical order, and the card shows the new one. |
+| Switch to the next microphone | Press **Ctrl + Shift + Alt + M**. Works the same way for microphones. |
 | Switch the speaker or microphone | Click the tray icon, open **Sound output** or **Microphone**, and pick a device. |
 | Open Windows sound settings | Click the tray icon and choose **Windows sound settings**. |
 | Check for updates | Click the tray icon and choose **Check for updates…**. If there's a newer version, Sound Note can download the installer to your Downloads folder. It checks the installer's signature, then lets you install it now or later. |
@@ -70,16 +74,16 @@ Clicking the tray icon never shows the on-screen card. The card only appears whe
 - **Position:** which corner of the main monitor the card appears in. The default is top right.
 - **Show popup when the sound output device / microphone changes:** turn either one on or off.
 - **Show devices hotkey:** click the box and press a new combination. It needs Ctrl and/or Alt plus a key; Shift is optional. **Default** puts back Ctrl + Shift + Alt + D.
-- **Switch device hotkey:** set the same way. **Default** puts back Ctrl + Shift + Alt + S. Either hotkey can be turned off.
+- **Switch device hotkeys:** set the same way. **Default** puts back Ctrl + Shift + Alt + S for sound output and Ctrl + Shift + Alt + M for the microphone. Any hotkey can be turned off.
 
-  The two hotkeys must be different. If another app already uses a combination you pick, Sound Note warns you.
+  All hotkeys must be different. If another app already uses a combination you pick, Sound Note warns you.
 - **Start Sound Note with Windows:** on by default.
 - **Preview:** shows the card with your unsaved settings.
 
 Settings are saved in `%APPDATA%\SoundNote\settings.json`.
 
 ### Privacy
-Sound Note doesn't collect, log or send any data. It never checks for updates on its own. Only when you click **Check for updates…** does it contact GitHub to look up the latest release, and it downloads only if you agree. Its only other network connection is to SteelSeries GG on your own computer, and only when GG is installed. It doesn't accept connections from other computers. The hotkey feature only checks its own key combination; it doesn't record typing.
+Sound Note doesn't collect, log or send any data. It never checks for updates on its own. Only when you click **Check for updates…** does it contact GitHub to look up the latest release, and it downloads only if you agree. Its only other network connection is to SteelSeries GG on your own computer, and only when GG is installed. When Sonar is installed, it also reads Sonar's excluded-device lists from a temporary copy of Sonar's local settings file. It doesn't accept connections from other computers. The hotkey feature only checks its own key combination; it doesn't record typing.
 
 ---
 
@@ -105,6 +109,7 @@ src/SoundNote/
   AudioMonitor.cs   watches the default speaker and microphone (Windows Core Audio events) and switches devices
   CoreAudio.cs      Windows audio COM interfaces
   Sonar.cs          reads SteelSeries Sonar routing from GG's local service
+  SonarExclusions.cs reads Sonar's excluded-device lists (read-only, from a temporary copy)
   Overlay.cs        the corner popup (timed and hold modes)
   Card.cs           draws the rounded, semi-transparent card
   Hotkey.cs         global hotkey with hold detection
