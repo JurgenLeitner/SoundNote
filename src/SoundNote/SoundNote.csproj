@@ -11,7 +11,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>Sound Note</Product>
     <Company>Jurgen Leitner</Company>
     <Authors>Jurgen Leitner</Authors>
@@ -20,5 +20,10 @@
     <Description>Shows which sound device is active when it changes.</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Shown in the tray menu's "About & license" window, so it travels with the exe. -->
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE.txt" />
+  </ItemGroup>
 
 </Project>

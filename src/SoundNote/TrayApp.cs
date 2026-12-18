@@ -338,6 +338,7 @@ internal sealed class TrayApp : ApplicationContext
         _menu.Items.Add(_checkingUpdates ? "Checking for updates…" : "Check for updates…", null, async (_, _) => await CheckForUpdates())
             .Enabled = !_checkingUpdates;
         _menu.Items.Add("Windows sound settings", null, (_, _) => OpenUri("ms-settings:sound"));
+        _menu.Items.Add("About && license…", null, (_, _) => ShowAbout());
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Exit", null, (_, _) => ExitThread());
     }
@@ -356,6 +357,17 @@ internal sealed class TrayApp : ApplicationContext
             root.DropDownItems.Add(item);
         }
         return root;
+    }
+
+    private AboutForm? _about;
+
+    private void ShowAbout()
+    {
+        if (_about is { IsDisposed: false }) { _about.Activate(); return; }
+        _about = new AboutForm();
+        _about.FormClosed += (_, _) => _about = null;
+        _about.Show();
+        _about.Activate();
     }
 
     public void OpenSettings()
